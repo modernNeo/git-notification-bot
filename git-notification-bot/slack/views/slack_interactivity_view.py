@@ -160,23 +160,23 @@ def _update_jira_api_token_information(payload, slack_team_obj: SlackInstallatio
     )
 
     # Rule 3: Both username and token provided
-    from atlassian.views.get_ticket_title import token_is_valid
     if selected_user_id and token_val:
         # If an alternate user is selected when a token is present -> Error
         return JiraAPITokenResponse.from_error_message(
             "Cannot set token and alternate user for JIRA API token")
     elif selected_user_id:
+        # if the admin of the workspace and selecting another user who will enter their JIRA API Token
         slack_team_obj.jira_api_token = None
         slack_team_obj.jira_api_token_user_id = selected_user_id
         return JiraAPITokenResponse.with_true_status()
     elif token_val:
-        prev_value = slack_team_obj.jira_api_token
-        slack_team_obj.jira_api_token = token_val
-        if token_is_valid(slack_team_obj):
+        # if a non-admin user entered their JIRA API Token
+        from atlassian.views.get_ticket_title import token_is_valid
+        if token_is_valid(slack_team_obj.atlassian_subnet, token_val):
+            slack_team_obj.jira_api_token = token_val
             slack_team_obj.jira_api_token_user_id = user_id
             return JiraAPITokenResponse.with_true_status()
         else:
-            slack_team_obj.jira_api_token = prev_value
             return JiraAPITokenResponse.from_error_message("Invalid JIRA API token")
     else:
         return JiraAPITokenResponse.from_error_message("Unexpected Error")
