@@ -231,18 +231,23 @@ class SlackInteractivityView(View):
         if action_id == 'app_home_submit_settings' or action_id == 'jira_tag_extraction_source_input':
             _parse_bot_admins(payload, slack_team_obj)
             _parse_atlassian_subnet(payload, slack_team_obj)
-            _parse_jira_token(payload, slack_team_obj)
-            response = _update_jira_api_token_information(payload, slack_team_obj)
-            if not response.status:
-                messages_to_send = MessagesToSend(
-                    [create_ephemeral_message_for_app_home_error_message(user_id, response.error_message)],
-                    HttpResponse(status=200)
-                )
-                send_messages(messages_to_send, slack_team_obj)
-                return messages_to_send.api_response
-            else:
+            if slack_team_obj.atlassian_subnet is None or len(slack_team_obj.atlassian_subnet) == 0:
+                slack_team_obj.jira_api_token = None
                 slack_team_obj.save()
                 SlackEventSubscriptions.publish_app_home(user_id, slack_team_obj)
+            else:
+                _parse_jira_token(payload, slack_team_obj)
+                response = _update_jira_api_token_information(payload, slack_team_obj)
+                if not response.status:
+                    messages_to_send = MessagesToSend(
+                        [create_ephemeral_message_for_app_home_error_message(user_id, response.error_message)],
+                        HttpResponse(status=200)
+                    )
+                    send_messages(messages_to_send, slack_team_obj)
+                    return messages_to_send.api_response
+                else:
+                    slack_team_obj.save()
+                    SlackEventSubscriptions.publish_app_home(user_id, slack_team_obj)
         else:
             return HttpResponse(f"unsupported action_id {action_id}", status=400)
 
